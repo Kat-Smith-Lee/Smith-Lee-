@@ -1,0 +1,700 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover"/>
+  <meta name="apple-mobile-web-app-capable" content="yes"/>
+  <meta name="apple-mobile-web-app-status-bar-style" content="default"/>
+  <meta name="apple-mobile-web-app-title" content="Smith-Lee Finance"/>
+  <meta name="theme-color" content="#ffffff"/>
+  <title>Smith-Lee Finance</title>
+  <link rel="manifest" href="manifest.json"/>
+  <link rel="apple-touch-icon" href="icon-192.png"/>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <style>
+    :root {
+      --bg: #ffffff; --bg2: #f5f5f3; --bg3: #ebebea;
+      --text: #1a1a19; --text2: #6b6b67; --text3: #9b9b96;
+      --border: rgba(0,0,0,0.1); --border2: rgba(0,0,0,0.18);
+      --blue: #3266ad; --green: #1D9E75; --red: #E24B4A; --amber: #BA7517;
+      --radius: 12px; --radius-sm: 8px;
+      --safe-bottom: env(safe-area-inset-bottom, 0px);
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #1c1c1a; --bg2: #252523; --bg3: #2e2e2c;
+        --text: #e8e8e4; --text2: #9b9b96; --text3: #6b6b67;
+        --border: rgba(255,255,255,0.1); --border2: rgba(255,255,255,0.18);
+      }
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+    html, body { height: 100%; background: var(--bg); color: var(--text); font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; font-size: 15px; }
+    body { display: flex; flex-direction: column; max-width: 480px; margin: 0 auto; }
+
+    /* Header */
+    .header { padding: 16px 16px 0; display: flex; justify-content: space-between; align-items: center; }
+    .header h1 { font-size: 20px; font-weight: 600; }
+    .sync-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--green); }
+    .sync-dot.offline { background: var(--amber); }
+
+    /* Nav tabs */
+    .nav { display: flex; border-top: 0.5px solid var(--border); background: var(--bg); padding-bottom: var(--safe-bottom); position: sticky; bottom: 0; z-index: 10; }
+    .nav-btn { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 10px 4px 8px; background: none; border: none; color: var(--text2); font-size: 10px; cursor: pointer; }
+    .nav-btn.active { color: var(--blue); }
+    .nav-btn svg { width: 22px; height: 22px; stroke: currentColor; stroke-width: 1.5; fill: none; stroke-linecap: round; stroke-linejoin: round; }
+
+    /* Content */
+    .content { flex: 1; overflow-y: auto; padding: 16px; padding-bottom: 8px; }
+    .panel { display: none; } .panel.active { display: block; }
+
+    /* Cards */
+    .card { background: var(--bg2); border-radius: var(--radius); padding: 16px; margin-bottom: 12px; }
+    .card-title { font-size: 13px; font-weight: 500; color: var(--text2); margin-bottom: 12px; text-transform: uppercase; letter-spacing: 0.04em; }
+
+    /* Metric grid */
+    .metric-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 12px; }
+    .metric { background: var(--bg2); border-radius: var(--radius-sm); padding: 14px; }
+    .metric-label { font-size: 12px; color: var(--text2); margin-bottom: 4px; }
+    .metric-value { font-size: 20px; font-weight: 600; color: var(--text); }
+    .metric-value.green { color: var(--green); } .metric-value.red { color: var(--red); } .metric-value.blue { color: var(--blue); }
+
+    /* Forms */
+    .form-row { margin-bottom: 10px; }
+    .form-row label { display: block; font-size: 13px; color: var(--text2); margin-bottom: 5px; }
+    .form-row input, .form-row select {
+      width: 100%; padding: 11px 13px; font-size: 15px; border: 0.5px solid var(--border2);
+      border-radius: var(--radius-sm); background: var(--bg); color: var(--text);
+      -webkit-appearance: none; appearance: none;
+    }
+    .form-row select { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' stroke='%23888' stroke-width='1.5' fill='none' stroke-linecap='round'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 12px center; padding-right: 36px; }
+
+    /* Buttons */
+    .btn { width: 100%; padding: 13px; font-size: 15px; font-weight: 500; border-radius: var(--radius-sm); border: none; cursor: pointer; }
+    .btn-primary { background: var(--blue); color: #fff; }
+    .btn-secondary { background: var(--bg3); color: var(--text); }
+    .btn-sm { padding: 7px 12px; font-size: 13px; width: auto; border-radius: 6px; }
+    .btn-danger { background: none; border: none; color: var(--red); font-size: 18px; padding: 4px 8px; cursor: pointer; }
+
+    /* List items */
+    .list-item { display: flex; justify-content: space-between; align-items: center; padding: 12px 0; border-bottom: 0.5px solid var(--border); }
+    .list-item:last-child { border-bottom: none; }
+    .list-item-left { flex: 1; }
+    .list-item-title { font-size: 15px; font-weight: 500; }
+    .list-item-sub { font-size: 12px; color: var(--text2); margin-top: 2px; }
+    .list-item-right { text-align: right; }
+    .list-item-amount { font-size: 16px; font-weight: 600; }
+
+    /* Badge */
+    .badge { display: inline-block; padding: 2px 8px; border-radius: 100px; font-size: 11px; font-weight: 500; background: var(--bg3); color: var(--text2); }
+
+    /* Progress */
+    .progress-bar { background: var(--bg3); border-radius: 100px; height: 7px; overflow: hidden; margin: 6px 0 3px; }
+    .progress-fill { height: 100%; border-radius: 100px; }
+
+    /* Section header */
+    .section-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+    .section-header h3 { font-size: 16px; font-weight: 600; }
+
+    /* Expand/collapse form */
+    .expandable { display: none; border-top: 0.5px solid var(--border); margin-top: 12px; padding-top: 12px; }
+    .expandable.open { display: block; }
+
+    /* Empty state */
+    .empty { text-align: center; padding: 32px 16px; color: var(--text3); font-size: 14px; }
+
+    /* Auth screen */
+    #auth-screen { display: flex; flex-direction: column; justify-content: center; align-items: center; min-height: 100vh; padding: 32px; gap: 16px; }
+    #auth-screen h1 { font-size: 26px; font-weight: 700; }
+    #auth-screen p { color: var(--text2); text-align: center; font-size: 14px; }
+    .auth-form { width: 100%; max-width: 340px; display: flex; flex-direction: column; gap: 10px; }
+
+    /* Chart wrapper */
+    .chart-wrap { position: relative; height: 200px; }
+
+    /* Toast */
+    #toast { position: fixed; bottom: calc(80px + var(--safe-bottom)); left: 50%; transform: translateX(-50%); background: var(--text); color: var(--bg); padding: 10px 20px; border-radius: 100px; font-size: 13px; opacity: 0; transition: opacity 0.3s; pointer-events: none; white-space: nowrap; z-index: 100; }
+    #toast.show { opacity: 1; }
+
+    /* Month picker row */
+    .month-row { display: flex; gap: 8px; margin-bottom: 12px; align-items: center; }
+    .month-row select { flex: 1; padding: 9px 12px; font-size: 14px; border: 0.5px solid var(--border2); border-radius: var(--radius-sm); background: var(--bg); color: var(--text); -webkit-appearance: none; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' stroke='%23888' stroke-width='1.5' fill='none' stroke-linecap='round'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 12px center; padding-right: 36px; }
+
+    /* Settings */
+    .settings-row { display: flex; justify-content: space-between; align-items: center; padding: 14px 0; border-bottom: 0.5px solid var(--border); font-size: 15px; }
+    .settings-row:last-child { border-bottom: none; }
+    .settings-row span { color: var(--text2); font-size: 13px; }
+  </style>
+</head>
+<body>
+
+<!-- AUTH SCREEN -->
+<div id="auth-screen">
+  <div style="font-size:40px">💰</div>
+  <h1>Smith-Lee Finance</h1>
+  <p>Sign in or create an account to sync your finances across devices</p>
+  <div class="auth-form">
+    <div class="form-row"><label>Email</label><input type="email" id="auth-email" placeholder="you@example.com" autocomplete="email"/></div>
+    <div class="form-row"><label>Password</label><input type="password" id="auth-password" placeholder="Password" autocomplete="current-password"/></div>
+    <button class="btn btn-primary" onclick="signIn()">Sign in</button>
+    <button class="btn btn-secondary" onclick="signUp()">Create account</button>
+    <p id="auth-error" style="color:var(--red);font-size:13px;text-align:center;min-height:18px"></p>
+  </div>
+</div>
+
+<!-- APP (hidden until auth) -->
+<div id="app" style="display:none;flex-direction:column;height:100%">
+  <div class="header">
+    <h1>Smith-Lee Finance</h1>
+    <div id="sync-dot" class="sync-dot" title="Connected"></div>
+  </div>
+
+  <div class="content">
+    <!-- OVERVIEW -->
+    <div id="panel-overview" class="panel active">
+      <div class="metric-grid" id="ov-metrics"></div>
+      <div class="card">
+        <div class="card-title">Spending this month</div>
+        <div class="chart-wrap"><canvas id="spendChart" role="img" aria-label="Spending by category donut chart"></canvas></div>
+      </div>
+      <div class="card">
+        <div class="card-title">Savings rate</div>
+        <div id="ov-savings-rate"></div>
+      </div>
+    </div>
+
+    <!-- SPENDING -->
+    <div id="panel-spending" class="panel">
+      <div class="month-row">
+        <select id="spend-month"></select>
+      </div>
+      <div class="card">
+        <div class="section-header">
+          <h3>Add expense</h3>
+        </div>
+        <div class="form-row"><label>Description</label><input id="exp-desc" placeholder="e.g. Woolworths groceries"/></div>
+        <div class="form-row"><label>Amount ($)</label><input id="exp-amt" type="number" inputmode="decimal" placeholder="0.00"/></div>
+        <div class="form-row"><label>Category</label>
+          <select id="exp-cat">
+            <option>Housing</option><option>Food &amp; Groceries</option><option>Transport</option>
+            <option>Utilities</option><option>Healthcare</option><option>Entertainment</option>
+            <option>Clothing</option><option>Education</option><option>Personal care</option><option>Other</option>
+          </select>
+        </div>
+        <div class="form-row"><label>Date</label><input id="exp-date" type="date"/></div>
+        <br/><button class="btn btn-primary" onclick="addExpense()">Add expense</button>
+      </div>
+      <div class="card">
+        <div class="section-header">
+          <h3>Expenses</h3>
+          <span id="spend-total" style="font-size:13px;color:var(--text2)"></span>
+        </div>
+        <div id="expense-list"></div>
+      </div>
+    </div>
+
+    <!-- SAVINGS -->
+    <div id="panel-savings" class="panel">
+      <div class="card">
+        <div class="card-title">This month</div>
+        <div class="form-row"><label>Monthly income ($)</label><input id="sav-income" type="number" inputmode="decimal" placeholder="0" oninput="saveSavings()"/></div>
+        <div class="form-row"><label>Amount saved ($)</label><input id="sav-amount" type="number" inputmode="decimal" placeholder="0" oninput="saveSavings()"/></div>
+        <div id="sav-calc" style="margin-top:8px"></div>
+      </div>
+      <div class="card">
+        <div class="section-header">
+          <h3>Savings goals</h3>
+          <button class="btn btn-secondary btn-sm" onclick="toggleGoalForm()">+ Add</button>
+        </div>
+        <div id="goal-form" class="expandable">
+          <div class="form-row"><label>Goal name</label><input id="goal-name" placeholder="e.g. Emergency fund"/></div>
+          <div class="form-row"><label>Target ($)</label><input id="goal-target" type="number" inputmode="decimal"/></div>
+          <div class="form-row"><label>Saved so far ($)</label><input id="goal-current" type="number" inputmode="decimal"/></div>
+          <div class="form-row"><label>Deadline</label><input id="goal-deadline" type="month"/></div>
+          <button class="btn btn-primary" onclick="addGoal()">Save goal</button>
+        </div>
+        <div id="goals-list"></div>
+      </div>
+      <div class="card">
+        <div class="card-title">Monthly savings history</div>
+        <div class="chart-wrap"><canvas id="savChart" role="img" aria-label="Monthly savings bar chart"></canvas></div>
+      </div>
+    </div>
+
+    <!-- INVESTMENTS -->
+    <div id="panel-investments" class="panel">
+      <div class="metric-grid" id="inv-metrics"></div>
+      <div class="card">
+        <div class="section-header">
+          <h3>Holdings</h3>
+          <button class="btn btn-secondary btn-sm" onclick="toggleInvForm()">+ Add</button>
+        </div>
+        <div id="inv-form" class="expandable">
+          <div class="form-row"><label>Ticker / Name</label><input id="inv-ticker" placeholder="e.g. VAS.AX" style="text-transform:uppercase"/></div>
+          <div class="form-row"><label>Units held</label><input id="inv-units" type="number" inputmode="decimal"/></div>
+          <div class="form-row"><label>Avg buy price ($)</label><input id="inv-cost" type="number" inputmode="decimal"/></div>
+          <div class="form-row"><label>Current price ($)</label><input id="inv-price" type="number" inputmode="decimal"/></div>
+          <div class="form-row"><label>Type</label>
+            <select id="inv-type"><option>Stocks</option><option>ETF / Index</option><option>Superannuation</option><option>Bonds</option><option>Crypto</option><option>Property</option><option>Other</option></select>
+          </div>
+          <button class="btn btn-primary" onclick="addHolding()">Add holding</button>
+        </div>
+        <div id="holdings-list"></div>
+      </div>
+      <div class="card">
+        <div class="card-title">Allocation</div>
+        <div class="chart-wrap"><canvas id="invChart" role="img" aria-label="Investment allocation donut chart"></canvas></div>
+      </div>
+    </div>
+
+    <!-- LOANS -->
+    <div id="panel-loans" class="panel">
+      <div class="metric-grid" id="loan-metrics"></div>
+      <div class="card">
+        <div class="section-header">
+          <h3>Loans</h3>
+          <button class="btn btn-secondary btn-sm" onclick="toggleLoanForm()">+ Add</button>
+        </div>
+        <div id="loan-form" class="expandable">
+          <div class="form-row"><label>Loan name</label><input id="loan-name" placeholder="e.g. Home loan"/></div>
+          <div class="form-row"><label>Original amount ($)</label><input id="loan-orig" type="number" inputmode="decimal"/></div>
+          <div class="form-row"><label>Current balance ($)</label><input id="loan-bal" type="number" inputmode="decimal"/></div>
+          <div class="form-row"><label>Interest rate (% pa)</label><input id="loan-rate" type="number" inputmode="decimal" step="0.01"/></div>
+          <div class="form-row"><label>Monthly payment ($)</label><input id="loan-pay" type="number" inputmode="decimal"/></div>
+          <div class="form-row"><label>Type</label>
+            <select id="loan-ltype"><option>Mortgage</option><option>Car loan</option><option>Personal loan</option><option>Student loan</option><option>Credit card</option><option>Other</option></select>
+          </div>
+          <button class="btn btn-primary" onclick="addLoan()">Add loan</button>
+        </div>
+        <div id="loans-list"></div>
+      </div>
+      <div class="card">
+        <div class="card-title">Debt payoff projection</div>
+        <div class="chart-wrap"><canvas id="loanChart" role="img" aria-label="Loan balance projection line chart"></canvas></div>
+      </div>
+    </div>
+
+    <!-- SETTINGS -->
+    <div id="panel-settings" class="panel">
+      <div class="card">
+        <div class="card-title">Account</div>
+        <div class="settings-row"><div><strong id="settings-email"></strong><br/><span>Signed in</span></div></div>
+        <div class="settings-row" style="cursor:pointer" onclick="signOut()"><div>Sign out</div><span>→</span></div>
+      </div>
+      <div class="card">
+        <div class="card-title">About</div>
+        <div class="settings-row"><div>Smith-Lee Finance</div><span>v1.0</span></div>
+        <div class="settings-row"><div>Data stored in</div><span>Supabase</span></div>
+        <div class="settings-row"><div>Syncs in real-time</div><span>✓</span></div>
+      </div>
+      <div class="card" style="background:var(--bg2)">
+        <div class="card-title">Manual data entry tips</div>
+        <p style="font-size:13px;color:var(--text2);line-height:1.6">
+          For investments, update prices manually when you check your portfolio (e.g. weekly). For super, update the balance when you get your statement. For savings, update the monthly amount at the start of each month.
+        </p>
+      </div>
+    </div>
+  </div>
+
+  <!-- Bottom nav -->
+  <nav class="nav">
+    <button class="nav-btn active" onclick="switchTab('overview')" id="nav-overview">
+      <svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
+      Overview
+    </button>
+    <button class="nav-btn" onclick="switchTab('spending')" id="nav-spending">
+      <svg viewBox="0 0 24 24"><path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2M9 5a2 2 0 0 0 2 2h2a2 2 0 0 0 2-2M9 5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2"/><path d="M9 12h6M9 16h4"/></svg>
+      Spending
+    </button>
+    <button class="nav-btn" onclick="switchTab('savings')" id="nav-savings">
+      <svg viewBox="0 0 24 24"><path d="M12 2a10 10 0 1 0 10 10A10 10 0 0 0 12 2zm0 0v10l6 3"/></svg>
+      Savings
+    </button>
+    <button class="nav-btn" onclick="switchTab('investments')" id="nav-investments">
+      <svg viewBox="0 0 24 24"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+      Invest
+    </button>
+    <button class="nav-btn" onclick="switchTab('loans')" id="nav-loans">
+      <svg viewBox="0 0 24 24"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
+      Loans
+    </button>
+    <button class="nav-btn" onclick="switchTab('settings')" id="nav-settings">
+      <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"/></svg>
+      Settings
+    </button>
+  </nav>
+</div>
+
+<div id="toast"></div>
+
+<script>
+// ===================== CONFIG — REPLACE THESE =====================
+const SUPABASE_URL = https://azboiyepctmojimdcfma.supabase.co;
+const SUPABASE_ANON_KEY = eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImF6Ym9peWVwY3Rtb2ppbWRjZm1hIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzkwNTQ0OTAsImV4cCI6MjA5NDYzMDQ5MH0.F20hlSuzeFDKuwtbNFM3qqefJSi4ISyKPNqV6OUWTso;
+// =================================================================
+
+const { createClient } = supabase;
+const db = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+const COLORS = ['#3266ad','#1D9E75','#BA7517','#D4537E','#7F77DD','#D85A30','#639922','#5F5E5A','#5DCAA5','#378ADD'];
+const CAT_COLORS = {'Housing':'#3266ad','Food & Groceries':'#1D9E75','Transport':'#BA7517','Utilities':'#7F77DD','Healthcare':'#D4537E','Entertainment':'#D85A30','Clothing':'#639922','Education':'#378ADD','Personal care':'#5DCAA5','Other':'#5F5E5A'};
+const MONTHS = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+
+let currentUser = null;
+let state = { expenses:[], income:0, savedAmount:0, goals:[], holdings:[], loans:[], savingsHistory:[] };
+let charts = {};
+
+const fmt = n => '$' + Number(n||0).toLocaleString('en-AU', {minimumFractionDigits:0, maximumFractionDigits:0});
+const fmtD = n => '$' + Number(n||0).toFixed(2);
+const $ = id => document.getElementById(id);
+const now = new Date();
+let viewYM = now.getFullYear() + '-' + String(now.getMonth()+1).padStart(2,'0');
+
+function toast(msg) {
+  const t = $('toast'); t.textContent = msg; t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 2200);
+}
+
+// ======= AUTH =======
+async function signIn() {
+  const email = $('auth-email').value.trim(), pass = $('auth-password').value;
+  $('auth-error').textContent = '';
+  const { error } = await db.auth.signInWithPassword({ email, password: pass });
+  if (error) $('auth-error').textContent = error.message;
+}
+async function signUp() {
+  const email = $('auth-email').value.trim(), pass = $('auth-password').value;
+  $('auth-error').textContent = '';
+  if (pass.length < 6) { $('auth-error').textContent = 'Password must be at least 6 characters'; return; }
+  const { error } = await db.auth.signUp({ email, password: pass });
+  if (error) $('auth-error').textContent = error.message;
+  else $('auth-error').textContent = 'Check your email to confirm your account, then sign in.';
+}
+async function signOut() {
+  await db.auth.signOut();
+  location.reload();
+}
+
+db.auth.onAuthStateChange(async (event, session) => {
+  if (session?.user) {
+    currentUser = session.user;
+    $('auth-screen').style.display = 'none';
+    $('app').style.display = 'flex';
+    $('settings-email').textContent = currentUser.email;
+    await loadAllData();
+    subscribeToChanges();
+    renderAll();
+  } else {
+    $('auth-screen').style.display = 'flex';
+    $('app').style.display = 'none';
+  }
+});
+
+// ======= DATA LAYER =======
+async function loadAllData() {
+  const uid = currentUser.id;
+  const [exp, sav, goals, holdings, loans, savHist] = await Promise.all([
+    db.from('expenses').select('*').eq('user_id', uid),
+    db.from('monthly_savings').select('*').eq('user_id', uid).order('month', {ascending:false}).limit(1),
+    db.from('goals').select('*').eq('user_id', uid),
+    db.from('holdings').select('*').eq('user_id', uid),
+    db.from('loans').select('*').eq('user_id', uid),
+    db.from('monthly_savings').select('*').eq('user_id', uid).order('month', {ascending:false}).limit(12),
+  ]);
+  state.expenses = exp.data || [];
+  state.income = sav.data?.[0]?.income || 0;
+  state.savedAmount = sav.data?.[0]?.amount || 0;
+  state.goals = goals.data || [];
+  state.holdings = holdings.data || [];
+  state.loans = loans.data || [];
+  state.savingsHistory = savHist.data || [];
+}
+
+function subscribeToChanges() {
+  const uid = currentUser.id;
+  const tables = ['expenses','goals','holdings','loans','monthly_savings'];
+  tables.forEach(table => {
+    db.channel(table + '_changes')
+      .on('postgres_changes', { event: '*', schema: 'public', table }, async () => {
+        await loadAllData();
+        renderAll();
+        toast('Synced');
+      })
+      .subscribe();
+  });
+}
+
+async function upsertSavings() {
+  const ym = viewYM + '-01';
+  await db.from('monthly_savings').upsert({
+    user_id: currentUser.id, month: ym,
+    income: state.income, amount: state.savedAmount
+  }, { onConflict: 'user_id,month' });
+}
+
+// ======= RENDERING =======
+function renderAll() {
+  initMonthPicker();
+  renderOverview();
+  renderSpending();
+  renderSavingsPanel();
+  renderInvestments();
+  renderLoans();
+}
+
+function switchTab(id) {
+  document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+  $('panel-'+id).classList.add('active');
+  $('nav-'+id).classList.add('active');
+}
+
+function initMonthPicker() {
+  const sel = $('spend-month');
+  if (sel.options.length) return;
+  for (let i=0; i<12; i++) {
+    const d = new Date(now.getFullYear(), now.getMonth()-i, 1);
+    const val = d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');
+    const opt = document.createElement('option');
+    opt.value = val; opt.text = MONTHS[d.getMonth()]+' '+d.getFullYear();
+    if (i===0) opt.selected = true;
+    sel.appendChild(opt);
+  }
+  sel.onchange = () => { viewYM = sel.value; renderSpending(); };
+  $('exp-date').value = now.toISOString().split('T')[0];
+}
+
+function renderOverview() {
+  const curExp = state.expenses.filter(e => e.date?.startsWith(viewYM));
+  const totalSpend = curExp.reduce((s,e) => s+Number(e.amount), 0);
+  const totalInv = state.holdings.reduce((s,h) => s+Number(h.units)*Number(h.current_price), 0);
+  const totalDebt = state.loans.reduce((s,l) => s+Number(l.balance), 0);
+  const nw = totalInv + state.savedAmount - totalDebt;
+  const rate = state.income > 0 ? (state.savedAmount/state.income*100) : 0;
+
+  $('ov-metrics').innerHTML = `
+    <div class="metric"><div class="metric-label">Income</div><div class="metric-value">${fmt(state.income)}</div></div>
+    <div class="metric"><div class="metric-label">Spent this month</div><div class="metric-value red">${fmt(totalSpend)}</div></div>
+    <div class="metric"><div class="metric-label">Saved this month</div><div class="metric-value green">${fmt(state.savedAmount)}</div></div>
+    <div class="metric"><div class="metric-label">Net worth</div><div class="metric-value ${nw>=0?'green':'red'}">${fmt(nw)}</div></div>`;
+
+  const cats = {};
+  curExp.forEach(e => cats[e.category] = (cats[e.category]||0)+Number(e.amount));
+
+  if (charts.spend) charts.spend.destroy();
+  const cl = Object.keys(cats), cv = Object.values(cats);
+  if (cl.length) {
+    charts.spend = new Chart($('spendChart'), {
+      type: 'doughnut',
+      data: { labels: cl, datasets: [{ data: cv, backgroundColor: cl.map(c=>CAT_COLORS[c]||'#888'), borderWidth: 0 }] },
+      options: { responsive:true, maintainAspectRatio:false, plugins:{ legend:{ position:'right', labels:{ font:{size:11}, boxWidth:10 } } }, cutout:'60%' }
+    });
+  }
+
+  const pct = Math.min(100, rate);
+  $('ov-savings-rate').innerHTML = `
+    <div style="display:flex;justify-content:space-between;font-size:13px;margin-bottom:4px">
+      <span style="color:var(--text2)">Savings rate</span>
+      <span style="font-weight:600">${rate.toFixed(1)}%</span>
+    </div>
+    <div class="progress-bar"><div class="progress-fill" style="width:${pct}%;background:${rate>=20?'var(--green)':rate>=10?'var(--amber)':'var(--red)'}"></div></div>
+    <div style="font-size:12px;color:var(--text2);margin-top:4px">${rate>=20?'Great! Above 20% target':rate>=10?'Between 10–20%. Aim for 20%+':'Below 10% — try to reduce spending'}</div>`;
+}
+
+function renderSpending() {
+  const ym = $('spend-month')?.value || viewYM;
+  const exp = state.expenses.filter(e => e.date?.startsWith(ym));
+  const total = exp.reduce((s,e)=>s+Number(e.amount),0);
+  $('spend-total').textContent = 'Total: '+fmt(total);
+  const list = $('expense-list');
+  if (!exp.length) { list.innerHTML='<div class="empty">No expenses for this period.</div>'; return; }
+  list.innerHTML = exp.sort((a,b)=>b.date?.localeCompare(a.date||'')||0).map(e=>`
+    <div class="list-item">
+      <div class="list-item-left">
+        <div class="list-item-title">${e.description}</div>
+        <div class="list-item-sub">${e.date?.slice(5)||''} &middot; <span class="badge">${e.category}</span></div>
+      </div>
+      <div class="list-item-right" style="display:flex;align-items:center;gap:8px">
+        <span class="list-item-amount" style="color:var(--red)">${fmtD(e.amount)}</span>
+        <button class="btn-danger" onclick="deleteExpense('${e.id}')">×</button>
+      </div>
+    </div>`).join('');
+}
+
+function renderSavingsPanel() {
+  $('sav-income').value = state.income || '';
+  $('sav-amount').value = state.savedAmount || '';
+  calcSavings();
+
+  const goals = state.goals;
+  const list = $('goals-list');
+  if (!goals.length) { list.innerHTML='<div class="empty">No goals yet.</div>'; }
+  else list.innerHTML = goals.map(g=>{
+    const pct = Math.min(100, Number(g.current)/Number(g.target)*100);
+    const color = pct>=100?'var(--green)':pct>=50?'var(--amber)':'var(--blue)';
+    return `<div class="list-item" style="flex-direction:column;align-items:stretch;gap:6px">
+      <div style="display:flex;justify-content:space-between">
+        <span style="font-weight:600">${g.name}</span>
+        <div style="display:flex;gap:6px;align-items:center">
+          <span style="font-size:13px;color:var(--text2)">${fmt(g.current)} / ${fmt(g.target)}</span>
+          <button class="btn-danger" onclick="deleteGoal('${g.id}')">×</button>
+        </div>
+      </div>
+      <div class="progress-bar"><div class="progress-fill" style="width:${pct}%;background:${color}"></div></div>
+      <div style="display:flex;justify-content:space-between;font-size:12px;color:var(--text3)">
+        <span>${pct.toFixed(0)}% complete${g.deadline?' · '+g.deadline:''}</span>
+        <span>${g.target-g.current>0?fmt(g.target-g.current)+' to go':'Goal reached! 🎉'}</span>
+      </div>
+    </div>`;
+  }).join('');
+
+  const labels=[], data=[];
+  for(let i=5;i>=0;i--) {
+    const d=new Date(now.getFullYear(),now.getMonth()-i,1);
+    labels.push(MONTHS[d.getMonth()]);
+    const ym2=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-01';
+    const h=state.savingsHistory.find(s=>s.month===ym2);
+    data.push(h ? Number(h.amount) : 0);
+  }
+  if (charts.sav) charts.sav.destroy();
+  charts.sav = new Chart($('savChart'),{type:'bar',data:{labels,datasets:[{label:'Saved',data,backgroundColor:'#3266ad',borderRadius:4}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{y:{ticks:{callback:v=>'$'+Number(v).toLocaleString()}}}}});
+}
+
+function calcSavings() {
+  const inc = Number($('sav-income').value)||0, amt = Number($('sav-amount').value)||0;
+  const rate = inc>0 ? (amt/inc*100) : 0;
+  $('sav-calc').innerHTML = `<div class="metric-grid" style="margin-bottom:6px">
+    <div class="metric"><div class="metric-label">Savings rate</div><div class="metric-value blue">${rate.toFixed(1)}%</div></div>
+    <div class="metric"><div class="metric-label">Spent (est.)</div><div class="metric-value red">${fmt(inc-amt)}</div></div>
+  </div>`;
+}
+
+function saveSavings() {
+  state.income = Number($('sav-income').value)||0;
+  state.savedAmount = Number($('sav-amount').value)||0;
+  calcSavings();
+  clearTimeout(saveSavings._t);
+  saveSavings._t = setTimeout(upsertSavings, 1000);
+}
+
+function renderInvestments() {
+  const totalVal = state.holdings.reduce((s,h)=>s+Number(h.units)*Number(h.current_price),0);
+  const totalCost = state.holdings.reduce((s,h)=>s+Number(h.units)*Number(h.cost_price),0);
+  const gain = totalVal-totalCost, gPct = totalCost>0?gain/totalCost*100:0;
+  $('inv-metrics').innerHTML=`
+    <div class="metric"><div class="metric-label">Total value</div><div class="metric-value">${fmt(totalVal)}</div></div>
+    <div class="metric"><div class="metric-label">Total gain/loss</div><div class="metric-value ${gain>=0?'green':'red'}">${gain>=0?'+':''}${fmt(gain)} (${gPct>=0?'+':''}${gPct.toFixed(1)}%)</div></div>`;
+
+  const list=$('holdings-list');
+  if(!state.holdings.length){list.innerHTML='<div class="empty">No holdings yet.</div>';return;}
+  list.innerHTML = state.holdings.map(h=>{
+    const val=Number(h.units)*Number(h.current_price), cost=Number(h.units)*Number(h.cost_price), g=val-cost, gp=cost>0?g/cost*100:0;
+    return `<div class="list-item">
+      <div class="list-item-left">
+        <div class="list-item-title">${h.ticker} <span class="badge">${h.type}</span></div>
+        <div class="list-item-sub">${Number(h.units).toLocaleString()} units · ${fmtD(h.current_price)}</div>
+      </div>
+      <div class="list-item-right" style="display:flex;align-items:center;gap:8px">
+        <div><div style="font-weight:600">${fmt(val)}</div><div style="font-size:12px;color:${g>=0?'var(--green)':'var(--red)'}">${g>=0?'+':''}${fmt(g)}</div></div>
+        <button class="btn-danger" onclick="deleteHolding('${h.id}')">×</button>
+      </div>
+    </div>`;
+  }).join('');
+
+  const byType={};
+  state.holdings.forEach(h=>{byType[h.type]=(byType[h.type]||0)+Number(h.units)*Number(h.current_price);});
+  const ll=Object.keys(byType), lv=Object.values(byType);
+  if(charts.inv) charts.inv.destroy();
+  if(ll.length) charts.inv=new Chart($('invChart'),{type:'doughnut',data:{labels:ll,datasets:[{data:lv,backgroundColor:COLORS.slice(0,ll.length),borderWidth:0}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{position:'right',labels:{font:{size:11},boxWidth:10}}},cutout:'60%'}});
+}
+
+function renderLoans() {
+  const totalDebt = state.loans.reduce((s,l)=>s+Number(l.balance),0);
+  const totalPay = state.loans.reduce((s,l)=>s+Number(l.monthly_payment),0);
+  $('loan-metrics').innerHTML=`
+    <div class="metric"><div class="metric-label">Total debt</div><div class="metric-value red">${fmt(totalDebt)}</div></div>
+    <div class="metric"><div class="metric-label">Monthly payments</div><div class="metric-value">${fmt(totalPay)}</div></div>`;
+
+  const list=$('loans-list');
+  if(!state.loans.length){list.innerHTML='<div class="empty">No loans added yet.</div>';return;}
+  list.innerHTML = state.loans.map(l=>{
+    const paidPct=Number(l.original_amount)>0?Math.min(100,(Number(l.original_amount)-Number(l.balance))/Number(l.original_amount)*100):0;
+    const mi=Number(l.interest_rate)>0?Number(l.balance)*Number(l.interest_rate)/100/12:0;
+    const mtp=Number(l.monthly_payment)>mi?Math.ceil(Number(l.balance)/(Number(l.monthly_payment)-mi)):999;
+    return `<div class="list-item" style="flex-direction:column;align-items:stretch;gap:6px">
+      <div style="display:flex;justify-content:space-between">
+        <span style="font-weight:600">${l.name} <span class="badge">${l.type}</span></span>
+        <button class="btn-danger" onclick="deleteLoan('${l.id}')">×</button>
+      </div>
+      <div style="display:flex;gap:12px;font-size:13px;color:var(--text2)">
+        <span>Bal: <strong style="color:var(--text)">${fmt(l.balance)}</strong></span>
+        <span>${l.interest_rate}% pa</span>
+        <span style="color:${mtp<60?'var(--green)':'var(--amber)'}">${mtp<999?mtp+' months to pay off':'—'}</span>
+      </div>
+      <div class="progress-bar"><div class="progress-fill" style="width:${paidPct}%;background:var(--green)"></div></div>
+      <span style="font-size:12px;color:var(--text3)">${paidPct.toFixed(0)}% paid off</span>
+    </div>`;
+  }).join('');
+
+  if(charts.loan) charts.loan.destroy();
+  const maxM=Math.min(120,state.loans.reduce((mx,l)=>{const mi=Number(l.interest_rate)>0?Number(l.balance)*Number(l.interest_rate)/100/12:0;return Number(l.monthly_payment)>mi?Math.max(mx,Math.ceil(Number(l.balance)/(Number(l.monthly_payment)-mi))):mx},12)+1);
+  const step=Math.max(1,Math.floor(maxM/10));
+  const pLabels=[], datasets=[];
+  for(let m=0;m<=maxM;m+=step) pLabels.push('M'+m);
+  state.loans.forEach((l,i)=>{
+    const d=[];let bal=Number(l.balance);
+    for(let m=0;m<=maxM;m+=step){d.push(Math.max(0,Math.round(bal)));for(let s=0;s<step;s++){const int=Number(l.interest_rate)>0?bal*Number(l.interest_rate)/100/12:0;bal=Math.max(0,bal+int-Number(l.monthly_payment));}}
+    datasets.push({label:l.name,data:d,borderColor:COLORS[i%COLORS.length],backgroundColor:'transparent',borderWidth:2,tension:0.3});
+  });
+  charts.loan=new Chart($('loanChart'),{type:'line',data:{labels:pLabels,datasets},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{position:'bottom',labels:{font:{size:11},boxWidth:10}}},scales:{y:{ticks:{callback:v=>'$'+Number(v).toLocaleString()}}}}});
+}
+
+// ======= MUTATIONS =======
+async function addExpense() {
+  const desc=$('exp-desc').value.trim(), amt=Number($('exp-amt').value), cat=$('exp-cat').value, date=$('exp-date').value;
+  if(!desc||!amt||!date){toast('Please fill in all fields');return;}
+  const {error}=await db.from('expenses').insert({user_id:currentUser.id,description:desc,amount:amt,category:cat,date});
+  if(error){toast('Error: '+error.message);return;}
+  $('exp-desc').value='';$('exp-amt').value='';
+  toast('Expense added');
+}
+async function deleteExpense(id){await db.from('expenses').delete().eq('id',id);toast('Deleted');}
+
+function toggleGoalForm(){$('goal-form').classList.toggle('open');}
+async function addGoal(){
+  const name=$('goal-name').value.trim(),target=Number($('goal-target').value),current=Number($('goal-current').value),deadline=$('goal-deadline').value;
+  if(!name||!target){toast('Name and target required');return;}
+  const {error}=await db.from('goals').insert({user_id:currentUser.id,name,target,current:current||0,deadline:deadline||null});
+  if(error){toast('Error: '+error.message);return;}
+  $('goal-form').classList.remove('open');$('goal-name').value='';$('goal-target').value='';$('goal-current').value='';
+  toast('Goal added');
+}
+async function deleteGoal(id){await db.from('goals').delete().eq('id',id);toast('Deleted');}
+
+function toggleInvForm(){$('inv-form').classList.toggle('open');}
+async function addHolding(){
+  const ticker=$('inv-ticker').value.trim().toUpperCase(),units=Number($('inv-units').value),cost=Number($('inv-cost').value),price=Number($('inv-price').value),type=$('inv-type').value;
+  if(!ticker||!units||!price){toast('Ticker, units and price required');return;}
+  const {error}=await db.from('holdings').insert({user_id:currentUser.id,ticker,units,cost_price:cost||0,current_price:price,type});
+  if(error){toast('Error: '+error.message);return;}
+  $('inv-form').classList.remove('open');$('inv-ticker').value='';$('inv-units').value='';$('inv-cost').value='';$('inv-price').value='';
+  toast('Holding added');
+}
+async function deleteHolding(id){await db.from('holdings').delete().eq('id',id);toast('Deleted');}
+
+function toggleLoanForm(){$('loan-form').classList.toggle('open');}
+async function addLoan(){
+  const name=$('loan-name').value.trim(),orig=Number($('loan-orig').value),bal=Number($('loan-bal').value),rate=Number($('loan-rate').value),pay=Number($('loan-pay').value),type=$('loan-ltype').value;
+  if(!name||!bal||!pay){toast('Name, balance and payment required');return;}
+  const {error}=await db.from('loans').insert({user_id:currentUser.id,name,original_amount:orig||bal,balance:bal,interest_rate:rate||0,monthly_payment:pay,type});
+  if(error){toast('Error: '+error.message);return;}
+  $('loan-form').classList.remove('open');$('loan-name').value='';$('loan-orig').value='';$('loan-bal').value='';$('loan-rate').value='';$('loan-pay').value='';
+  toast('Loan added');
+}
+async function deleteLoan(id){await db.from('loans').delete().eq('id',id);toast('Deleted');}
+
+// ======= SERVICE WORKER =======
+if('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(()=>{});
+</script>
+</body>
+</html>
